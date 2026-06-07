@@ -5,21 +5,50 @@
     </div>
     <div class="toolbar-center">
       <el-button-group>
-        <el-button size="small" @click="store.undo" :disabled="!canUndo">
-          <el-icon><Arrow-Left /></el-icon> 撤销
-        </el-button>
-        <el-button size="small" @click="store.redo" :disabled="!canRedo">
-          <el-icon><Arrow-Right /></el-icon> 重做
-        </el-button>
+        <el-tooltip content="撤销 Ctrl+Z" placement="bottom">
+          <el-button size="small" @click="store.undo" :disabled="!canUndo">
+            <el-icon><Arrow-Left /></el-icon> 撤销
+          </el-button>
+        </el-tooltip>
+        <el-tooltip content="重做 Ctrl+Shift+Z" placement="bottom">
+          <el-button size="small" @click="store.redo" :disabled="!canRedo">
+            <el-icon><Arrow-Right /></el-icon> 重做
+          </el-button>
+        </el-tooltip>
       </el-button-group>
       <el-divider direction="vertical" />
-      <el-button size="small" @click="copyWidget" :disabled="store.selectedIds.length === 0">
-        <el-icon><CopyDocument /></el-icon> 复制
-      </el-button>
-      <el-button size="small" @click="deleteWidget" :disabled="store.selectedIds.length === 0">
-        <el-icon><Delete /></el-icon> 删除
-      </el-button>
+      <el-tooltip content="复制 Ctrl+C" placement="bottom">
+        <el-button size="small" @click="copyWidget" :disabled="store.selectedIds.length === 0">
+          <el-icon><CopyDocument /></el-icon> 复制
+        </el-button>
+      </el-tooltip>
+      <el-tooltip content="粘贴 Ctrl+V" placement="bottom">
+        <el-button size="small" @click="pasteWidget" :disabled="!store.hasClipboard">
+          <el-icon><Document-Copy /></el-icon> 粘贴
+        </el-button>
+      </el-tooltip>
+      <el-tooltip content="删除 Delete" placement="bottom">
+        <el-button size="small" @click="deleteWidget" :disabled="store.selectedIds.length === 0">
+          <el-icon><Delete /></el-icon> 删除
+        </el-button>
+      </el-tooltip>
       <el-divider direction="vertical" />
+      <el-tooltip content="置顶 Ctrl+]" placement="bottom">
+        <el-button size="small" @click="bringToFront" :disabled="store.selectedIds.length === 0">
+          <el-icon><Top /></el-icon> 置顶
+        </el-button>
+      </el-tooltip>
+      <el-tooltip content="置底 Ctrl+[" placement="bottom">
+        <el-button size="small" @click="sendToBack" :disabled="store.selectedIds.length === 0">
+          <el-icon><Bottom /></el-icon> 置底
+        </el-button>
+      </el-tooltip>
+      <el-divider direction="vertical" />
+      <el-tooltip content="全选 Ctrl+A" placement="bottom">
+        <el-button size="small" @click="store.selectAll" :disabled="store.widgets.length === 0">
+          <el-icon><Select /></el-icon> 全选
+        </el-button>
+      </el-tooltip>
       <el-button size="small" @click="clearAll">
         <el-icon><Circle-Close /></el-icon> 清空
       </el-button>
@@ -29,6 +58,11 @@
       <el-slider v-model="store.scale" :min="0.25" :max="1.5" :step="0.05" style="width: 120px; margin: 0 12px" />
       <span class="scale-val">{{ Math.round(store.scale * 100) }}%</span>
       <el-divider direction="vertical" />
+      <el-tooltip content="快捷键帮助 Ctrl+/" placement="bottom">
+        <el-button size="small" @click="$emit('show-shortcuts')">
+          <el-icon><Question-Filled /></el-icon>
+        </el-button>
+      </el-tooltip>
       <el-button size="small" type="primary" @click="preview">
         <el-icon><View /></el-icon> 预览
       </el-button>
@@ -54,8 +88,13 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useEditorStore } from '../stores/editor.js'
-import { ArrowLeft, ArrowRight, CopyDocument, Delete, CircleClose, View, Download, Upload } from '@element-plus/icons-vue'
+import {
+  ArrowLeft, ArrowRight, CopyDocument, DocumentCopy, Delete,
+  CircleClose, View, Download, Upload, Top, Bottom, Select, QuestionFilled
+} from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+
+defineEmits(['show-shortcuts'])
 
 const store = useEditorStore()
 const router = useRouter()
@@ -64,22 +103,32 @@ const canUndo = computed(() => store.historyIndex > 0)
 const canRedo = computed(() => store.historyIndex < store.history.length - 1)
 
 function copyWidget() {
-  for (const id of store.selectedIds) {
-    const w = store.widgets.find(i => i.id === id)
-    if (w) {
-      store.addWidget(w.type, w.x + 20, w.y + 20, {
-        width: w.width,
-        height: w.height,
-        props: JSON.parse(JSON.stringify(w.props))
-      })
-    }
-  }
+  store.copy()
+  if (store.selectedIds.length) ElMessage.success('已复制 ' + store.selectedIds.length + ' 个组件')
+}
+
+function pasteWidget() {
+  if (!store.hasClipboard) return
+  store.paste()
+  ElMessage.success('已粘贴')
 }
 
 function deleteWidget() {
   for (const id of [...store.selectedIds]) {
     store.removeWidget(id)
   }
+}
+
+function bringToFront() {
+  if (store.selectedIds.length === 0) return
+  store.snapshot()
+  store.bringToFront()
+}
+
+function sendToBack() {
+  if (store.selectedIds.length === 0) return
+  store.snapshot()
+  store.sendToBack()
 }
 
 function clearAll() {

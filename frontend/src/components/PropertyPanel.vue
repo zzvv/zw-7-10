@@ -28,8 +28,12 @@
           <div class="prop-group">
             <div class="prop-label">层级</div>
             <div class="prop-row">
-              <el-button size="small" @click="store.bringToFront(widget.id)">置顶</el-button>
-              <el-button size="small" @click="store.sendToBack(widget.id)">置底</el-button>
+              <el-tooltip content="Ctrl+]" placement="top">
+                <el-button size="small" @click="store.bringToFront(widget.id)">置顶</el-button>
+              </el-tooltip>
+              <el-tooltip content="Ctrl+[" placement="top">
+                <el-button size="small" @click="store.sendToBack(widget.id)">置底</el-button>
+              </el-tooltip>
             </div>
           </div>
         </el-tab-pane>

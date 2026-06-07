@@ -13,9 +13,12 @@ export const useEditorStore = defineStore('editor', () => {
   const selectedIds = ref([])
   const history = ref([])
   const historyIndex = ref(-1)
+  const clipboard = ref(null)
 
   const selectedWidgets = computed(() => widgets.value.filter(w => selectedIds.value.includes(w.id)))
   const maxZIndex = computed(() => widgets.value.length ? Math.max(...widgets.value.map(w => w.zIndex)) : 0)
+  const minZIndex = computed(() => widgets.value.length ? Math.min(...widgets.value.map(w => w.zIndex)) : 0)
+  const hasClipboard = computed(() => clipboard.value !== null && clipboard.value.length > 0)
 
   function snapshot() {
     if (historyIndex.value < history.value.length - 1) {
@@ -26,8 +29,8 @@ export const useEditorStore = defineStore('editor', () => {
     else historyIndex.value++
   }
 
-  function addWidget(type, x, y, defaults = {}) {
-    snapshot()
+  function addWidget(type, x, y, defaults = {}, skipSnapshot = false) {
+    if (!skipSnapshot) snapshot()
     const w = {
       id: genId(),
       type,
@@ -89,13 +92,62 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function bringToFront(id) {
-    const w = widgets.value.find(i => i.id === id)
-    if (w) w.zIndex = maxZIndex.value + 1
+    const ids = id ? [id] : selectedIds.value
+    let z = maxZIndex.value
+    for (const i of ids) {
+      const w = widgets.value.find(x => x.id === i)
+      if (w) {
+        z++
+        w.zIndex = z
+      }
+    }
   }
 
   function sendToBack(id) {
-    const w = widgets.value.find(i => i.id === id)
-    if (w) w.zIndex = 1
+    const ids = id ? [id] : selectedIds.value
+    let z = minZIndex.value
+    for (const i of [...ids].reverse()) {
+      const w = widgets.value.find(x => x.id === i)
+      if (w) {
+        z--
+        w.zIndex = z
+      }
+    }
+    rebalanceZIndex()
+  }
+
+  function rebalanceZIndex() {
+    const sorted = [...widgets.value].sort((a, b) => a.zIndex - b.zIndex)
+    sorted.forEach((w, idx) => { w.zIndex = idx + 1 })
+  }
+
+  function selectAll() {
+    selectedIds.value = widgets.value.map(w => w.id)
+  }
+
+  function copy() {
+    if (selectedIds.value.length === 0) return
+    clipboard.value = selectedWidgets.value.map(w => JSON.parse(JSON.stringify(w)))
+  }
+
+  function paste() {
+    if (!hasClipboard.value) return
+    snapshot()
+    const newIds = []
+    for (const w of clipboard.value) {
+      const newWidget = addWidget(w.type, w.x + 20, w.y + 20, {
+        width: w.width,
+        height: w.height,
+        props: JSON.parse(JSON.stringify(w.props))
+      }, true)
+      newIds.push(newWidget.id)
+    }
+    selectedIds.value = newIds
+  }
+
+  function duplicate() {
+    copy()
+    paste()
   }
 
   function undo() {
@@ -138,7 +190,10 @@ export const useEditorStore = defineStore('editor', () => {
 
   return {
     canvasWidth, canvasHeight, scale, widgets, selectedIds, selectedWidgets,
+    clipboard, hasClipboard,
     addWidget, updateWidget, removeWidget, selectWidget, moveBy,
-    bringToFront, sendToBack, undo, redo, exportJSON, importJSON, clearCanvas, snapshot
+    bringToFront, sendToBack, selectAll,
+    copy, paste, duplicate,
+    undo, redo, exportJSON, importJSON, clearCanvas, snapshot
   }
 })
