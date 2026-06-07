@@ -38,7 +38,7 @@ export function useKeyboard(handlers, options = {}) {
     const shift = e.shiftKey
     const alt = e.altKey
 
-    const ctx = { e, key, ctrl, shift, alt }
+    const ctx = { e, target: e.target, key, ctrl, shift, alt }
 
     const mods = []
     if (ctrl) mods.push('ctrl')

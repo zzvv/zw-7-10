@@ -1,11 +1,22 @@
 <template>
-  <div class="canvas-wrap" @wheel.prevent="handleWheel" @click.self="store.selectWidget(null)">
+  <div
+    ref="rootEl"
+    class="canvas-wrap"
+    tabindex="-1"
+    :class="{ 'canvas-focused': focused }"
+    @wheel.prevent="handleWheel"
+    @click.self="onCanvasClick"
+    @mousedown.self="onCanvasMouseDown"
+    @focus="focused = true"
+    @blur="focused = false"
+  >
     <div
       class="canvas-stage"
       :style="stageStyle"
       @dragover.prevent
       @drop="onDrop"
       @mousedown.self="onStageMouseDown"
+      @click.stop
     >
       <div
         class="canvas-inner"
@@ -17,7 +28,7 @@
             v-if="w.visible"
             :widget="w"
             :selected="store.selectedIds.includes(w.id)"
-            @select="store.selectWidget(w.id, $event)"
+            @select="onWidgetSelect(w.id, $event)"
             @update="store.updateWidget(w.id, $event)"
             @bring-to-front="store.bringToFront(w.id)"
           />
@@ -27,6 +38,7 @@
     </div>
     <div class="canvas-info">
       {{ store.canvasWidth }} × {{ store.canvasHeight }} px
+      <span v-if="focused" class="focus-hint">· 画布已聚焦</span>
     </div>
   </div>
 </template>
@@ -37,6 +49,8 @@ import { useEditorStore } from '../stores/editor.js'
 import WidgetRenderer from './WidgetRenderer.vue'
 
 const store = useEditorStore()
+const rootEl = ref(null)
+const focused = ref(false)
 
 const stageStyle = computed(() => ({
   transform: `scale(${store.scale})`,
@@ -52,6 +66,28 @@ const gridStyle = computed(() => ({
   backgroundSize: `${20 / store.scale}px ${20 / store.scale}px`
 }))
 
+function focusCanvas() {
+  rootEl.value?.focus({ preventScroll: true })
+}
+
+function contains(el) {
+  return !!rootEl.value && rootEl.value.contains(el)
+}
+
+function onCanvasClick() {
+  focusCanvas()
+  store.selectWidget(null)
+}
+
+function onCanvasMouseDown() {
+  focusCanvas()
+}
+
+function onWidgetSelect(id, multi) {
+  focusCanvas()
+  store.selectWidget(id, multi)
+}
+
 function handleWheel(e) {
   if (e.ctrlKey || e.metaKey) {
     const delta = e.deltaY > 0 ? -0.05 : 0.05
@@ -64,6 +100,7 @@ function handleWheel(e) {
 function onDrop(e) {
   const type = e.dataTransfer.getData('type')
   if (!type) return
+  focusCanvas()
   const rect = e.currentTarget.getBoundingClientRect()
   const x = (e.clientX - rect.left) / store.scale
   const y = (e.clientY - rect.top) / store.scale
@@ -106,6 +143,7 @@ const selectBoxStyle = computed(() => {
 
 function onStageMouseDown(e) {
   if (e.button !== 0) return
+  focusCanvas()
   const rect = e.currentTarget.getBoundingClientRect()
   const x = (e.clientX - rect.left) / store.scale
   const y = (e.clientY - rect.top) / store.scale
@@ -135,6 +173,13 @@ function onStageMouseDown(e) {
   window.addEventListener('mousemove', onMove)
   window.addEventListener('mouseup', onUp)
 }
+
+defineExpose({
+  rootEl,
+  focused,
+  focusCanvas,
+  contains
+})
 </script>
 
 <style scoped>
@@ -146,6 +191,10 @@ function onStageMouseDown(e) {
   overflow: auto;
   position: relative;
   background: #0a111a;
+  outline: none;
+}
+.canvas-wrap.canvas-focused {
+  box-shadow: inset 0 0 0 2px rgba(64, 158, 255, 0.35);
 }
 .canvas-stage {
   position: relative;
@@ -177,5 +226,9 @@ function onStageMouseDown(e) {
   right: 12px;
   font-size: 11px;
   color: #556677;
+}
+.focus-hint {
+  margin-left: 8px;
+  color: #409eff;
 }
 </style>

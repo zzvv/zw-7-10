@@ -3,7 +3,7 @@
     <Toolbar @show-shortcuts="showShortcuts = true" />
     <div class="editor-body">
       <ComponentPanel />
-      <Canvas />
+      <Canvas ref="canvasRef" />
       <PropertyPanel />
     </div>
     <ShortcutsPanel v-model="showShortcuts" />
@@ -22,7 +22,20 @@ import { useKeyboard, createKeyHandler } from '../composables/useKeyboard.js'
 import { ElMessage } from 'element-plus'
 
 const store = useEditorStore()
+const canvasRef = ref(null)
 const showShortcuts = ref(false)
+
+function isCanvasFocused() {
+  return !!canvasRef.value?.focused
+}
+
+function canvasHandler(matcher, handler) {
+  const base = createKeyHandler(matcher, handler)
+  return {
+    match: (ctx) => isCanvasFocused() && base.match(ctx),
+    handle: base.handle
+  }
+}
 
 function deleteSelected() {
   if (store.selectedIds.length === 0) return
@@ -39,49 +52,51 @@ function moveSelected(dx, dy) {
 }
 
 const handlers = [
-  createKeyHandler(['ctrl+z', 'meta+z'], () => store.undo()),
-  createKeyHandler(['ctrl+shift+z', 'meta+shift+z', 'ctrl+y', 'meta+y'], () => store.redo()),
-  createKeyHandler(['ctrl+c', 'meta+c'], () => {
+  canvasHandler(['ctrl+z', 'meta+z'], () => store.undo()),
+  canvasHandler(['ctrl+shift+z', 'meta+shift+z', 'ctrl+y', 'meta+y'], () => store.redo()),
+  canvasHandler(['ctrl+c', 'meta+c'], () => {
     store.copy()
     if (store.selectedIds.length) ElMessage.success('已复制 ' + store.selectedIds.length + ' 个组件')
   }),
-  createKeyHandler(['ctrl+v', 'meta+v'], () => {
+  canvasHandler(['ctrl+v', 'meta+v'], () => {
     if (!store.hasClipboard) return
     store.paste()
     ElMessage.success('已粘贴')
   }),
-  createKeyHandler(['ctrl+d', 'meta+d'], () => {
+  canvasHandler(['ctrl+d', 'meta+d'], () => {
     if (store.selectedIds.length === 0) return
     store.duplicate()
     ElMessage.success('已复制')
   }),
-  createKeyHandler(['delete', 'backspace'], deleteSelected),
-  createKeyHandler(['ctrl+a', 'meta+a'], () => {
+  canvasHandler(['delete', 'backspace'], deleteSelected),
+  canvasHandler(['ctrl+a', 'meta+a'], () => {
     store.selectAll()
   }),
-  createKeyHandler(['ctrl+]', 'meta+]'], () => {
+  canvasHandler(['ctrl+]', 'meta+]'], () => {
     if (store.selectedIds.length === 0) return
     store.snapshot()
     store.bringToFront()
   }),
-  createKeyHandler(['ctrl+[', 'meta+['], () => {
+  canvasHandler(['ctrl+[', 'meta+['], () => {
     if (store.selectedIds.length === 0) return
     store.snapshot()
     store.sendToBack()
   }),
-  createKeyHandler(ctx => !ctx.ctrl && !ctx.alt && ctx.key === 'ArrowUp', () => moveSelected(0, -1)),
-  createKeyHandler(ctx => !ctx.ctrl && !ctx.alt && ctx.key === 'ArrowDown', () => moveSelected(0, 1)),
-  createKeyHandler(ctx => !ctx.ctrl && !ctx.alt && ctx.key === 'ArrowLeft', () => moveSelected(-1, 0)),
-  createKeyHandler(ctx => !ctx.ctrl && !ctx.alt && ctx.key === 'ArrowRight', () => moveSelected(1, 0)),
-  createKeyHandler(ctx => ctx.shift && ctx.key === 'ArrowUp', () => moveSelected(0, -10)),
-  createKeyHandler(ctx => ctx.shift && ctx.key === 'ArrowDown', () => moveSelected(0, 10)),
-  createKeyHandler(ctx => ctx.shift && ctx.key === 'ArrowLeft', () => moveSelected(-10, 0)),
-  createKeyHandler(ctx => ctx.shift && ctx.key === 'ArrowRight', () => moveSelected(10, 0)),
+  canvasHandler(ctx => !ctx.ctrl && !ctx.alt && ctx.key === 'ArrowUp', () => moveSelected(0, -1)),
+  canvasHandler(ctx => !ctx.ctrl && !ctx.alt && ctx.key === 'ArrowDown', () => moveSelected(0, 1)),
+  canvasHandler(ctx => !ctx.ctrl && !ctx.alt && ctx.key === 'ArrowLeft', () => moveSelected(-1, 0)),
+  canvasHandler(ctx => !ctx.ctrl && !ctx.alt && ctx.key === 'ArrowRight', () => moveSelected(1, 0)),
+  canvasHandler(ctx => ctx.shift && ctx.key === 'ArrowUp', () => moveSelected(0, -10)),
+  canvasHandler(ctx => ctx.shift && ctx.key === 'ArrowDown', () => moveSelected(0, 10)),
+  canvasHandler(ctx => ctx.shift && ctx.key === 'ArrowLeft', () => moveSelected(-10, 0)),
+  canvasHandler(ctx => ctx.shift && ctx.key === 'ArrowRight', () => moveSelected(10, 0)),
   createKeyHandler(['ctrl+/', 'meta+/', '?'], () => {
     showShortcuts.value = true
   }),
   createKeyHandler(['escape'], () => {
-    store.selectWidget(null)
+    if (isCanvasFocused()) {
+      store.selectWidget(null)
+    }
   })
 ]
 
